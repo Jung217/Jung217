@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Lightbox from '@/components/Lightbox';
 import { shuffle } from '@/lib/shuffle';
+import { toThumb } from '@/lib/thumb';
 
 const PLACEHOLDER_HEIGHT = '200px';
 const PRELOAD_MARGIN = '600px';
@@ -59,13 +60,20 @@ export default function InfinitePhotoGrid({ images, altPrefix = 'photo', randomi
                     const wrapper = entry.target;
                     const img = wrapper.querySelector('img');
                     if (img && img.dataset.src) {
-                        const realSrc = img.dataset.src;
+                        const original = img.dataset.src;
+                        let realSrc = toThumb(original);
                         img.onload = () => {
                             wrapper.style.minHeight = '';
                             wrapper.removeAttribute('data-lazy');
                         };
                         let retries = 0;
                         img.onerror = () => {
+                            /* 縮圖不存在時改用原圖 */
+                            if (realSrc !== original) {
+                                realSrc = original;
+                                img.src = realSrc;
+                                return;
+                            }
                             if (retries < MAX_RETRY) {
                                 retries++;
                                 setTimeout(() => { img.src = realSrc; }, 1500 * retries);

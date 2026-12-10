@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import ThumbImg from '@/components/ThumbImg';
 
 const SORT_OPTIONS = [
     { key: 'roll', label: 'Roll #' },
@@ -57,7 +58,7 @@ function FilmCard({ item }) {
             <div className="film-card">
                 <div className="film-card-cover">
                     {coverSrc && (
-                        <img
+                        <ThumbImg
                             src={coverSrc}
                             alt={`Roll #${item.rollNumber}`}
                             className="film-card-cover-img"

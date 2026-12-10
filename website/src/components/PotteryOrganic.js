@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Lightbox from '@/components/Lightbox';
 import { shuffle } from '@/lib/shuffle';
+import ThumbImg from '@/components/ThumbImg';
 
 const FLOAT_STAGGER_STEP = 0.4;
 const FLOAT_STAGGER_MOD = 3;
@@ -79,7 +80,7 @@ export default function PotteryOrganic({ images = [] }) {
                                     className="po-blob"
                                     style={{ animationDelay: `${floatDelay}s` }}
                                 >
-                                    <img
+                                    <ThumbImg
                                         src={src}
                                         alt={`Pottery ${idx + 1}`}
                                         className="po-img"
