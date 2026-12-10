@@ -5,18 +5,36 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 const CATEGORIES = [
     { key: 'experience', label: '經歷', color: '#eab308' },
     { key: 'awards', label: '獎項', color: '#f97316' },
-    { key: 'publications', label: '發表', color: '#8b5cf6' },
+    { key: 'journals', label: '期刊論文', color: '#ec4899' },
+    { key: 'publications', label: '研討會論文', color: '#8b5cf6' },
     { key: 'milestones', label: '大事記', color: '#22d3ee' },
 ];
+
+// 說明文字支援 **粗體** 與 [文字](https://網址)
+const RICH_TEXT_PATTERN = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+
+function renderRichText(text) {
+    const parts = [];
+    let cursor = 0;
+    for (const match of text.matchAll(RICH_TEXT_PATTERN)) {
+        if (match.index > cursor) parts.push(text.slice(cursor, match.index));
+        const [, bold, linkText, href] = match;
+        parts.push(bold !== undefined
+            ? <strong key={match.index}>{bold}</strong>
+            : <a key={match.index} className="tl-link" href={href} target="_blank" rel="noopener noreferrer">{linkText}</a>);
+        cursor = match.index + match[0].length;
+    }
+    if (cursor < text.length) parts.push(text.slice(cursor));
+    return parts;
+}
 
 const MONTHS_PER_YEAR = 12;
 const YEAR_DIGITS = 4;
 const DIGIT_LINE_HEIGHT = 0.75;
-const YEAR_DOT_SIZE = 6;
-const MONTH_PX = 16;
-const MIN_NODE_GAP = 38;
+const YEAR_SPAN_PX = 144;
+const YEAR_MARKER_PX = 48;
+const ROW_PX = 24;
 const TREE_PADDING = 24;
-const TREE_BOTTOM_MARGIN = 20;
 const NODE_DOT_SIZE = 9;
 const NODE_DOT_RADIUS = NODE_DOT_SIZE / 2;
 const DOT_GAP_REM = 0.8;
@@ -26,17 +44,8 @@ function findCategory(key) {
     return CATEGORIES.find((c) => c.key === key);
 }
 
-function toMonths(dateStr) {
-    const [y, m] = dateStr.split('-').map(Number);
-    return y * MONTHS_PER_YEAR + m;
-}
-
-function monthToPixel(month, maxMonth) {
-    return (maxMonth - month) * MONTH_PX + TREE_PADDING;
-}
-
 function formatDate(dateStr) {
-    if (dateStr === 'present') return 'Present';
+    if (dateStr === 'present') return 'pres.';
     const [year, month] = dateStr.split('-');
     return `${year}.${month}`;
 }
@@ -47,40 +56,46 @@ function getAllEntries(sections) {
         .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-function buildYearTicks(minMonth, maxMonth) {
-    const startYear = Math.floor(minMonth / MONTHS_PER_YEAR);
-    const endYear = Math.ceil(maxMonth / MONTHS_PER_YEAR) - 1;
-    const ticks = [];
-    for (let y = startYear; y <= endYear; y++) {
-        const december = y * MONTHS_PER_YEAR + MONTHS_PER_YEAR;
-        ticks.push({ year: y, top: monthToPixel(december, maxMonth) });
-    }
-    return ticks;
-}
+/**
+ * 每年一個區段：項目在上、橫向年份標記在下（時間由下往上，標記即該年的起點），
+ * 項目區至少 YEAR_SPAN_PX 高，依月份落點，
+ * 太密時以固定 ROW_PX 往下排並撐高該年區段，避免溢出到下一年。
+ */
+function layoutTree(entries) {
+    const years = entries.map((e) => Number(e.date.slice(0, 4)));
+    const maxYear = Math.max(...years, new Date().getFullYear());
+    const minYear = Math.min(...years);
 
-function positionNodes(entries, maxMonth) {
-    const nodes = entries.map((entry) => ({
-        ...entry,
-        top: monthToPixel(toMonths(entry.date), maxMonth),
-    }));
+    const bands = [];
+    const nodes = [];
+    let cursor = TREE_PADDING;
 
-    let lastLeft = -MIN_NODE_GAP;
-    let lastRight = -MIN_NODE_GAP;
+    for (let year = maxYear; year >= minYear; year--) {
+        const spanTop = cursor;
+        let lastTop = spanTop - ROW_PX / 2;
 
-    nodes.forEach((node, idx) => {
-        node.side = idx % 2 === 0 ? 'tl-left' : 'tl-right';
-        const last = node.side === 'tl-left' ? lastLeft : lastRight;
-        if (node.top - last < MIN_NODE_GAP) {
-            node.top = last + MIN_NODE_GAP;
+        for (const entry of entries.filter((e) => e.date.startsWith(`${year}-`))) {
+            const month = Number(entry.date.slice(5, 7));
+            const monthTop = spanTop + ROW_PX / 2 + ((MONTHS_PER_YEAR - month) / MONTHS_PER_YEAR) * (YEAR_SPAN_PX - ROW_PX);
+            const top = Math.max(monthTop, lastTop + ROW_PX);
+            const idx = nodes.length;
+            const connectorRem = CONNECTOR_LENGTHS[idx % CONNECTOR_LENGTHS.length];
+            nodes.push({
+                ...entry,
+                top,
+                side: idx % 2 === 0 ? 'tl-left' : 'tl-right',
+                connectorRem,
+                paddingRem: connectorRem + DOT_GAP_REM,
+            });
+            lastTop = top;
         }
-        if (node.side === 'tl-left') lastLeft = node.top;
-        else lastRight = node.top;
 
-        node.connectorRem = CONNECTOR_LENGTHS[idx % CONNECTOR_LENGTHS.length];
-        node.paddingRem = node.connectorRem + DOT_GAP_REM;
-    });
+        const spanHeight = Math.max(YEAR_SPAN_PX, lastTop + ROW_PX / 2 - spanTop);
+        bands.push({ year, top: spanTop + spanHeight });
+        cursor = spanTop + spanHeight + YEAR_MARKER_PX;
+    }
 
-    return nodes;
+    return { bands, nodes, height: cursor + TREE_PADDING };
 }
 
 function DateDisplay({ entry }) {
@@ -100,16 +115,10 @@ function YearDigits({ year }) {
     ));
 }
 
-function YearTick({ tick, isOldest }) {
-    const dotSize = isOldest ? 0 : YEAR_DOT_SIZE;
-    const digitSize = (MONTHS_PER_YEAR * MONTH_PX - dotSize) / (YEAR_DIGITS * DIGIT_LINE_HEIGHT);
-
+function YearMarker({ band }) {
     return (
-        <div className="tl-year-tick" style={{ top: `${tick.top}px` }}>
-            <span className="tl-year-label" style={{ fontSize: `${digitSize}px`, lineHeight: DIGIT_LINE_HEIGHT }}>
-                <YearDigits year={tick.year} />
-                {!isOldest && <span className="tl-year-dot" />}
-            </span>
+        <div className="tl-year-marker" style={{ top: `${band.top + YEAR_MARKER_PX / 2}px` }}>
+            <span className="tl-year-pill">{band.year}</span>
         </div>
     );
 }
@@ -136,7 +145,7 @@ function TimelineNode({ entry }) {
                 <span className="tl-title">{entry.title}</span>
                 {entry.desc && (
                     <div className="tl-details tl-details--below">
-                        <span className="tl-desc">{entry.desc}</span>
+                        <span className="tl-desc">{renderRichText(entry.desc)}</span>
                     </div>
                 )}
             </div>
@@ -149,28 +158,14 @@ function TimelineTree({ entries }) {
         return <p className="text-secondary">No timeline entries yet.</p>;
     }
 
-    const now = new Date();
-    const maxMonth = now.getFullYear() * MONTHS_PER_YEAR + MONTHS_PER_YEAR;
-
-    const minMonth = Math.min(...entries.map((e) => toMonths(e.date)));
-    const trunkHeight = (maxMonth - minMonth) * MONTH_PX + TREE_PADDING * 2;
-
-    const yearTicks = buildYearTicks(minMonth, maxMonth);
-    const nodes = positionNodes(entries, maxMonth);
-
-    const yearLabelHeight = MONTHS_PER_YEAR * MONTH_PX;
-    const lowestTickBottom = yearTicks.length > 0
-        ? Math.max(...yearTicks.map((t) => t.top)) + yearLabelHeight
-        : 0;
-    const finalHeight = Math.max(trunkHeight, ...nodes.map((n) => n.top), lowestTickBottom)
-        + TREE_PADDING + TREE_BOTTOM_MARGIN;
+    const { bands, nodes, height } = layoutTree(entries);
 
     return (
-        <div className="tl-tree" style={{ height: `${finalHeight}px` }}>
+        <div className="tl-tree" style={{ height: `${height}px` }}>
             <div className="tl-trunk" style={{ top: `${TREE_PADDING}px`, bottom: `${TREE_PADDING}px` }} />
 
-            {yearTicks.map((tick, i) => (
-                <YearTick key={tick.year} tick={tick} isOldest={i === 0} />
+            {bands.map((band) => (
+                <YearMarker key={band.year} band={band} />
             ))}
 
             {nodes.map((entry, idx) => (
@@ -241,7 +236,7 @@ function TimelineGrid({ entries }) {
                                         <div className="tl-mobile-content">
                                             <DateDisplay entry={entry} />
                                             <span className="tl-title">{entry.title}</span>
-                                            {entry.desc && <span className="tl-desc tl-desc--visible">{entry.desc}</span>}
+                                            {entry.desc && <span className="tl-desc tl-desc--visible">{renderRichText(entry.desc)}</span>}
                                         </div>
                                     </div>
                                 );
@@ -269,7 +264,7 @@ function CategoryList({ entries, color }) {
                         {entry.endDate && ` ~ ${formatDate(entry.endDate)}`}
                     </span>
                     <span className="tl-cat-title">{entry.title}</span>
-                    {entry.desc && <span className="tl-cat-desc">{entry.desc}</span>}
+                    {entry.desc && <span className="tl-cat-desc">{renderRichText(entry.desc)}</span>}
                 </li>
             ))}
         </ul>

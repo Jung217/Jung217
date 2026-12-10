@@ -3595,35 +3595,42 @@ a.gc-pr:hover {
   transform: translateX(-50%);
 }
 
-/* 年份刻度 */
-.tl-year-tick {
+/* 年份標記：每年開頭一條橫線，年份文字置中斷開橫線與主幹 */
+.tl-year-marker {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transform: translateY(-50%);
   z-index: 2;
 }
 
-.tl-year-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
-  line-height: 1;
-  color: var(--text-primary);
-  font-weight: 700;
+.tl-year-marker::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--border-color) 15%, rgba(234, 179, 8, 0.35) 50%, var(--border-color) 85%, transparent);
 }
 
-.tl-year-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex-shrink: 0;
+.tl-year-pill {
+  position: relative;
+  padding: 0.2rem 0.8rem;
+  background: var(--bg-primary);
+  font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
 }
 
 .tl-node-dot {
   position: absolute;
-  top: 50%;
+  top: var(--tl-anchor);
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -3633,10 +3640,14 @@ a.gc-pr:hover {
 }
 
 /* 節點 */
+/* --tl-anchor：節點頂端到標題第一行中線的距離（branch 上 padding + 標題行高一半）。
+   以固定值對齊而非 translateY(-50%)，hover 展開內容時標題與圓點才不會位移。 */
 .tl-node {
+  --tl-anchor: calc(0.4rem + 1.3rem * 1.3 / 2);
+  --tl-date-row: 1.4rem;
   position: absolute;
   width: 50%;
-  transform: translateY(-50%);
+  transform: translateY(calc(-1 * var(--tl-anchor)));
   z-index: 1;
 }
 
@@ -3655,7 +3666,7 @@ a.gc-pr:hover {
 
 .tl-connector {
   position: absolute;
-  top: 50%;
+  top: var(--tl-anchor);
   height: 1px;
   z-index: 2;
 }
@@ -3673,15 +3684,19 @@ a.gc-pr:hover {
 .tl-branch {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
   padding: 0.4rem 0.6rem;
+  border: 1px solid transparent;
   border-radius: 6px;
-  transition: background 0.3s ease, backdrop-filter 0.3s ease;
+  transition: margin-top 0.3s ease, background 0.3s ease, border-color 0.3s ease;
 }
 
+/* 上方日期列展開多少，branch 就往上移多少，讓標題留在原位 */
 .tl-node:hover .tl-branch {
+  margin-top: calc(-1 * var(--tl-date-row));
   backdrop-filter: blur(10px);
-  background: rgba(9, 9, 9, 0.5);
+  background: rgba(9, 9, 9, 0.92);
+  border-color: var(--border-color);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 .tl-left .tl-branch {
@@ -3719,12 +3734,24 @@ a.gc-pr:hover {
   opacity: 1;
 }
 
+.tl-details--above {
+  max-height: none;
+  height: 0;
+  transition: height 0.3s ease, opacity 0.3s ease;
+}
+
 .tl-node:hover .tl-details--above {
-  max-height: 2rem;
+  height: var(--tl-date-row);
+}
+
+.tl-details--above .tl-date {
+  display: block;
+  line-height: var(--tl-date-row);
 }
 
 .tl-node:hover .tl-details--below {
-  max-height: 120px;
+  max-height: 240px;
+  padding-top: 0.2rem;
 }
 
 .tl-date {
@@ -3738,6 +3765,16 @@ a.gc-pr:hover {
   color: var(--text-secondary);
   line-height: 1.4;
   white-space: pre-wrap;
+}
+
+.tl-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tl-link:hover {
+  opacity: 0.8;
 }
 
 /* Tab 切換區 */
@@ -3814,6 +3851,22 @@ a.gc-pr:hover {
   font-size: 0.8rem;
   color: var(--text-secondary);
   line-height: 1.4;
+}
+
+/* 電腦版：說明一律換到標題下一行、保留原本的分行，並與標題左緣對齊 */
+@media (min-width: 641px) {
+  .tl-cat-desc {
+    flex-basis: 100%;
+    white-space: pre-wrap;
+    padding-left: calc(8px + 0.8rem + 4.5rem + 0.8rem);
+  }
+}
+
+/* 粗體名字：中文字型沒有粗體字重時也要看得出來 */
+.tl-desc strong,
+.tl-cat-desc strong {
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
 .tl-mobile-grid {

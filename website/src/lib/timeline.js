@@ -6,17 +6,19 @@ const TIMELINE_PATH = path.join(process.cwd(), 'src', 'data', 'timeline.md');
 const SECTION_KEYS = {
     '經歷': 'experience',
     '獎項': 'awards',
-    '發表': 'publications',
+    '期刊論文': 'journals',
+    '研討會論文': 'publications',
     '大事記': 'milestones',
 };
 
-const DATE_RANGE_PATTERN = /^-\s*(\d{4}-\d{2})\s*~\s*(present|\d{4}-\d{2})\s*\|\s*(.+)$/;
+const DATE_RANGE_PATTERN = /^-\s*(\d{4}-\d{2})\s*~\s*(present|pres\.?|\d{4}-\d{2})\s*\|\s*(.+)$/;
 const SINGLE_DATE_PATTERN = /^-\s*(\d{4}-\d{2})\s*\|\s*(.+)$/;
 
 function parseLine(line) {
     const rangeMatch = line.match(DATE_RANGE_PATTERN);
     if (rangeMatch) {
-        return { date: rangeMatch[1], endDate: rangeMatch[2], title: rangeMatch[3].trim() };
+        const endDate = rangeMatch[2].startsWith('pres') ? 'present' : rangeMatch[2];
+        return { date: rangeMatch[1], endDate, title: rangeMatch[3].trim() };
     }
 
     const singleMatch = line.match(SINGLE_DATE_PATTERN);
