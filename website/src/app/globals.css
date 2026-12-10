@@ -3643,7 +3643,8 @@ a.gc-pr:hover {
 /* --tl-anchor：節點頂端到標題第一行中線的距離（branch 上 padding + 標題行高一半）。
    以固定值對齊而非 translateY(-50%)，hover 展開內容時標題與圓點才不會位移。 */
 .tl-node {
-  --tl-anchor: calc(0.4rem + 1.3rem * 1.3 / 2);
+  --tl-title-size: 1.05rem;
+  --tl-anchor: calc(0.4rem + var(--tl-title-size) * 1.3 / 2);
   --tl-date-row: 1.4rem;
   position: absolute;
   width: 50%;
@@ -3765,6 +3766,19 @@ a.gc-pr:hover {
   color: var(--text-secondary);
   line-height: 1.4;
   white-space: pre-wrap;
+}
+
+/* 電腦版時間線字級（手機版沿用上面的基本值） */
+.tl-tree .tl-title {
+  font-size: var(--tl-title-size);
+}
+
+.tl-tree .tl-date {
+  font-size: 0.8rem;
+}
+
+.tl-tree .tl-desc {
+  font-size: 0.85rem;
 }
 
 .tl-link {
