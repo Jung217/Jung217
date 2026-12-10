@@ -3656,6 +3656,19 @@ a.gc-pr:hover {
   z-index: 10;
 }
 
+/* hover 某一項時，其餘項目、年份與主幹變暗，聚焦在該項 */
+.tl-node,
+.tl-year-marker,
+.tl-trunk {
+  transition: opacity 0.3s ease;
+}
+
+.tl-tree:has(.tl-node:hover) .tl-node:not(:hover),
+.tl-tree:has(.tl-node:hover) .tl-year-marker,
+.tl-tree:has(.tl-node:hover) .tl-trunk {
+  opacity: 0.2;
+}
+
 .tl-node.tl-left {
   left: 0;
   text-align: right;
@@ -3685,6 +3698,10 @@ a.gc-pr:hover {
 .tl-branch {
   display: flex;
   flex-direction: column;
+  /* 卡片寬度跟著內容走，最寬不超過半邊 */
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 0.4rem 0.6rem;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -3702,6 +3719,7 @@ a.gc-pr:hover {
 
 .tl-left .tl-branch {
   align-items: flex-end;
+  margin-left: auto;
 }
 
 .tl-right .tl-branch {
